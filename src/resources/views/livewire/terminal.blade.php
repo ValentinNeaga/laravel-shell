@@ -3,6 +3,7 @@
     <script>
         let terminalEnabled = false;
         let commandRunning = false;
+        const canCancel = @js($canCancel);
         let command = '';
         let directory = '{{ $currentDirectory }}';
 
@@ -62,7 +63,13 @@
             terminal.onData(e => {
                 if (e === '\u0003' && commandRunning) { // Ctrl+C while a command is running
                     terminal.writeln('^C');
-                    @this.cancelCommand();
+
+                    if (canCancel) {
+                        @this.cancelCommand();
+                    } else {
+                        terminal.writeln('\x1b[33mCommands cannot be stopped on this server.\x1b[0m');
+                    }
+
                     return;
                 }
 

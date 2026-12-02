@@ -5,16 +5,55 @@ namespace Jakyeru\LaravelShell\Support;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Str;
 use Symfony\Component\Process\Exception\RuntimeException;
-use Symfony\Component\Process\ExecutableFinder;
 
 class CommandRunner
 {
+    /**
+     * Runs the command with bash when available, otherwise with sh.
+     */
+    protected const string LAUNCHER = 'if command -v bash >/dev/null 2>&1; then exec bash -c "$1"; else exec sh -c "$1"; fi';
+
+    /**
+     * Printed by the exec fallback when a command timed out.
+     */
+    protected const string TIMEOUT_MARKER = '__LARAVEL_SHELL_TIMEOUT__';
+
     /**
      * Create a new command runner.
      */
     public function __construct(protected string $id)
     {
         //
+    }
+
+    /**
+     * Determine if commands can be run as processes.
+     */
+    public static function canStartProcesses(): bool
+    {
+        foreach (['proc_open', 'proc_get_status', 'proc_close', 'proc_terminate'] as $function) {
+            if (! function_exists($function)) {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /**
+     * Determine if commands can be run with exec.
+     */
+    public static function canExec(): bool
+    {
+        return PHP_OS_FAMILY !== 'Windows' && function_exists('exec');
+    }
+
+    /**
+     * Determine if running commands can be stopped.
+     */
+    public static function canCancel(): bool
+    {
+        return static::canStartProcesses();
     }
 
     /**
@@ -29,6 +68,22 @@ class CommandRunner
             @set_time_limit($timeout > 0 ? $timeout + 30 : 0);
         }
 
+        if (static::canStartProcesses()) {
+            return $this->runProcess($command, $directory, $timeout, $maxOutput);
+        }
+
+        if (static::canExec()) {
+            return $this->runExec($command, $directory, $timeout, $maxOutput);
+        }
+
+        return __('Laravel Shell needs the proc_open or exec PHP function, which are disabled on this server.');
+    }
+
+    /**
+     * Run a command as a process.
+     */
+    protected function runProcess(string $command, string $directory, int $timeout, int $maxOutput): string
+    {
         $output = '';
         $truncated = false;
         $timedOut = false;
@@ -88,9 +143,54 @@ class CommandRunner
             $this->deleteProcessFile();
         }
 
+        return $this->withNotices($output, $timedOut ? $timeout : null, $truncated);
+    }
+
+    /**
+     * Run a command with exec, for servers that do not allow proc_open.
+     */
+    protected function runExec(string $command, string $directory, int $timeout, int $maxOutput): string
+    {
+        $run = implode(' ', array_map('escapeshellarg', $this->shellCommand($command)));
+
+        if ($timeout > 0) {
+            $run = "if command -v timeout >/dev/null 2>&1; then timeout -k 5 {$timeout} {$run}; else {$run}; fi";
+        }
+
+        $script = 'cd ' . escapeshellarg($directory) . " && { {$run} < /dev/null; [ \$? -eq 124 ] && echo " . self::TIMEOUT_MARKER . '; } 2>&1';
+
+        if ($maxOutput > 0) {
+            $script .= ' | head -c ' . ($maxOutput + 1);
+        }
+
+        $lines = [];
+
+        exec($script . ' 2>&1', $lines);
+
+        $timedOut = end($lines) === self::TIMEOUT_MARKER;
+
         if ($timedOut) {
+            array_pop($lines);
+        }
+
+        $output = implode("\n", $lines);
+        $truncated = $maxOutput > 0 && strlen($output) > $maxOutput;
+
+        if ($truncated) {
+            $output = substr($output, 0, $maxOutput);
+        }
+
+        return $this->withNotices($output, $timedOut ? $timeout : null, $truncated);
+    }
+
+    /**
+     * Add timeout and truncation notices to the output.
+     */
+    protected function withNotices(string $output, ?int $timedOutAfter, bool $truncated): string
+    {
+        if ($timedOutAfter !== null) {
             $output = rtrim($output);
-            $output .= ($output === '' ? '' : "\n") . __('Command stopped after :seconds seconds.', ['seconds' => $timeout]);
+            $output .= ($output === '' ? '' : "\n") . __('Command stopped after :seconds seconds.', ['seconds' => $timedOutAfter]);
         }
 
         if ($truncated) {
@@ -123,27 +223,22 @@ class CommandRunner
      */
     protected function shellCommand(string $command): array
     {
-        $shell = config('laravel-shell.shell') ?: $this->defaultShell();
+        $shell = config('laravel-shell.shell');
+
+        if (! $shell && PHP_OS_FAMILY === 'Windows') {
+            $shell = 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe';
+            $shell = is_file($shell) ? $shell : 'powershell.exe';
+        }
+
+        if (! $shell) {
+            return ['/bin/sh', '-c', self::LAUNCHER, 'laravel-shell', "exec 2>&1\n" . $command];
+        }
 
         return match (strtolower(pathinfo($shell, PATHINFO_FILENAME))) {
             'powershell', 'pwsh' => [$shell, '-Command', $command],
             'cmd' => [$shell, '/c', $command],
             default => [$shell, '-c', "exec 2>&1\n" . $command],
         };
-    }
-
-    /**
-     * Get the default shell for the current operating system.
-     */
-    protected function defaultShell(): string
-    {
-        if (PHP_OS_FAMILY === 'Windows') {
-            $powershell = 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe';
-
-            return is_file($powershell) ? $powershell : 'powershell.exe';
-        }
-
-        return (new ExecutableFinder)->find('bash') ?? '/bin/sh';
     }
 
     /**

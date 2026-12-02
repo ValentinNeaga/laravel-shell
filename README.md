@@ -51,6 +51,11 @@ php artisan vendor:publish --provider="Jakyeru\LaravelShell\LaravelShellServiceP
 
 To disable Laravel-Shell completely, set `LARAVEL_SHELL_ENABLED=false` in your `.env` file.
 
+# Shared Hosting
+Laravel-Shell needs either the `proc_open` or the `exec` PHP function. If your host only allows `exec`, commands still run, but they cannot be stopped with `Ctrl+C`.
+
+Commands are stopped after 60 seconds by default. You can change this with `LARAVEL_SHELL_TIMEOUT` in your `.env` file.
+
 # Version Compatibility
 > [!NOTE]
 > Laravel-Shell follows [Laravel's Support Policy](https://laravel.com/docs/master/releases).

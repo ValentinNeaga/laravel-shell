@@ -45,7 +45,9 @@ class Terminal extends Component
      */
     public function render(): \Illuminate\Contracts\View\Factory|\Illuminate\Contracts\View\View|\Illuminate\Contracts\Foundation\Application
     {
-        return view('laravel-shell::livewire.terminal');
+        return view('laravel-shell::livewire.terminal', [
+            'canCancel' => CommandRunner::canCancel(),
+        ]);
     }
 
     /**
@@ -76,11 +78,6 @@ class Terminal extends Component
 
         if ($validator->fails()) {
             $this->dispatch('laravel-shell:terminal-output', ['output' => [$validator->errors()->first()]]);
-            return;
-        }
-
-        if (! function_exists('proc_open')) {
-            $this->dispatch('laravel-shell:terminal-output', ['output' => [__('Laravel Shell needs the proc_open PHP function, which is disabled on this server.')]]);
             return;
         }
 
