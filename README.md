@@ -31,7 +31,7 @@ The package integrates seamlessly into Laravel, and the terminal interface is in
 - **Find** in the output, with case, whole word and regular expression options.
 - **Copy and paste** with the keyboard or the right-click menu, with a warning before pasting several lines.
 - **Zoom**, clickable links and fast GPU rendering.
-- **Stop commands** with `Ctrl+C`. Commands also stop after a timeout, and very large output is cut off.
+- **Stop commands** with `Ctrl+C`. Outside interactive mode, commands stop after a timeout and very large output is cut off.
 
 # Installation
 You can install the package via composer:
