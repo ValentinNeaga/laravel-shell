@@ -2,9 +2,15 @@
 
 namespace Jakyeru\LaravelShell\Http\Livewire;
 
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
+use Jakyeru\LaravelShell\LaravelShellServiceProvider;
 use Jakyeru\LaravelShell\Rules\CommandRule;
+use Jakyeru\LaravelShell\Support\CommandRunner;
+use Livewire\Attributes\Async;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
+use Livewire\Attributes\Renderless;
 use Livewire\Component;
 
 class Terminal extends Component
@@ -14,7 +20,16 @@ class Terminal extends Component
      *
      * @var string
      */
+    #[Locked]
     public string $currentDirectory;
+
+    /**
+     * Authorize every request.
+     */
+    public function boot(): void
+    {
+        abort_unless(Gate::allows(LaravelShellServiceProvider::GATE), 403);
+    }
 
     /**
      * Mount the component.
@@ -30,7 +45,9 @@ class Terminal extends Component
      */
     public function render(): \Illuminate\Contracts\View\Factory|\Illuminate\Contracts\View\View|\Illuminate\Contracts\Foundation\Application
     {
-        return view('laravel-shell::livewire.terminal');
+        return view('laravel-shell::livewire.terminal', [
+            'canCancel' => CommandRunner::canCancel(),
+        ]);
     }
 
     /**
@@ -40,7 +57,14 @@ class Terminal extends Component
     {
         $command = trim($command);
 
-        chdir($this->currentDirectory);
+        if (! is_dir($this->currentDirectory)) {
+            $this->changeDirectory(base_path(), false);
+            $this->dispatch('laravel-shell:terminal-output', [
+                'output' => [__('The current directory no longer exists. Returned to the application root.')],
+                'directory' => $this->currentDirectory,
+            ]);
+            return;
+        }
 
         if ($command === 'cd' || Str::startsWith($command, 'cd ')) {
             $target = trim(substr($command, 2));
@@ -57,28 +81,65 @@ class Terminal extends Component
             return;
         }
 
-        $output = [];
+        $output = $this->runner()->run($command, $this->currentDirectory);
 
-        exec($this->shellCommand($command) . ' 2>&1', $output);
+        $this->dispatch('laravel-shell:terminal-output', ['output' => $this->splitLines($output)]);
+    }
 
-        $output = array_map('rtrim', $output);
+    /**
+     * Stop the running command.
+     */
+    #[Async]
+    #[Renderless]
+    public function cancelCommand(): void
+    {
+        $this->runner()->cancel();
+    }
 
-        $this->dispatch('laravel-shell:terminal-output', ['output' => array_values($output)]);
+    /**
+     * Get the command runner for this terminal.
+     */
+    protected function runner(): CommandRunner
+    {
+        return new CommandRunner(session()->getId() . '|' . $this->getId());
+    }
+
+    /**
+     * Split the command output into lines.
+     *
+     * @return array<string>
+     */
+    protected function splitLines(string $output): array
+    {
+        $output = rtrim($output);
+
+        if ($output === '') {
+            return [];
+        }
+
+        return array_map('rtrim', preg_split('/\r?\n/', $output));
     }
 
     /**
      * Change the current directory.
      */
-    public function changeDirectory(string $directory, bool $dispatch = true): void
+    protected function changeDirectory(string $directory, bool $dispatch = true): void
     {
+        if (! $this->isAbsolutePath($directory) && isset($this->currentDirectory)) {
+            $directory = $this->currentDirectory . '/' . $directory;
+        }
+
         if (! is_dir($directory)) {
             $this->dispatch('laravel-shell:terminal-output', ['output' => [__('Directory does not exist.')]]);
             return;
         }
 
-        chdir($directory);
+        if (PHP_OS_FAMILY !== 'Windows' && ! is_executable($directory)) {
+            $this->dispatch('laravel-shell:terminal-output', ['output' => [__('Permission denied.')]]);
+            return;
+        }
 
-        $this->currentDirectory = str_replace('\\', '/', getcwd());
+        $this->currentDirectory = str_replace('\\', '/', realpath($directory));
 
         if ($dispatch) {
             $this->dispatch('laravel-shell:directory-change', ['directory' => $this->currentDirectory]);
@@ -86,14 +147,12 @@ class Terminal extends Component
     }
 
     /**
-     * Create the shell command for the current operating system.
-     **/
-    protected function shellCommand(string $command): string
+     * Determine if the given path is absolute.
+     */
+    protected function isAbsolutePath(string $path): bool
     {
-        if (PHP_OS_FAMILY === 'Windows') {
-            return 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe -Command ' . escapeshellarg($command);
-        }
-
-        return 'bash -c ' . escapeshellarg($command);
+        return str_starts_with($path, '/')
+            || str_starts_with($path, '\\')
+            || preg_match('#^[a-zA-Z]:[\\\\/]#', $path) === 1;
     }
 }

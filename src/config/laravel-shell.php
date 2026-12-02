@@ -15,11 +15,50 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Command Timeout
+    |--------------------------------------------------------------------------
+    |
+    | The maximum number of seconds a command may run before it is stopped.
+    | Set to 0 to disable the timeout.
+    |
+    */
+
+    'timeout' => env('LARAVEL_SHELL_TIMEOUT', 60),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Maximum Output
+    |--------------------------------------------------------------------------
+    |
+    | The maximum amount of output, in kilobytes, shown for a command.
+    | Set to 0 to disable the limit.
+    |
+    */
+
+    'max_output' => env('LARAVEL_SHELL_MAX_OUTPUT', 1024),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Shell
+    |--------------------------------------------------------------------------
+    |
+    | The shell used to run commands. When empty, bash is used if available,
+    | otherwise sh. On Windows, PowerShell is used.
+    |
+    */
+
+    'shell' => env('LARAVEL_SHELL_SHELL'),
+
+    /*
+    |--------------------------------------------------------------------------
     | Route Configuration
     |--------------------------------------------------------------------------
     |
     | Here you may configure the route that will be used to access Laravel
     | Shell.
+    |
+    | Access is controlled by the "viewLaravelShell" gate, which only allows
+    | the "local" environment by default.
     |
     */
 

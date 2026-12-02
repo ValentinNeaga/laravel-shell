@@ -2,8 +2,11 @@
     <div wire:ignore id="terminal"></div>
     <script>
         let terminalEnabled = false;
+        let commandRunning = false;
+        const canCancel = @js($canCancel);
         let command = '';
-        let directory = '{{ $currentDirectory }}';
+        let directory = @js($currentDirectory);
+        const promptText = @js(config('laravel-shell.terminal.prompt', '$ '));
 
         let commandHistory = [];
         let commandHistoryIndex = -1;
@@ -19,29 +22,8 @@
         document.addEventListener('DOMContentLoaded', () => {
             const terminal = new window.Terminal({
                 fontFamily: '"Cascadia Code", Menlo, monospace',
-                theme: {
-                    foreground: '{{ config('laravel-shell.terminal.colors.foreground') }}',
-                    background: '{{ config('laravel-shell.terminal.colors.background') }}',
-                    cursorAccent: '{{ config('laravel-shell.terminal.colors.cursorAccent') }}',
-                    selection: '{{ config('laravel-shell.terminal.colors.selection') }}',
-                    black: '{{ config('laravel-shell.terminal.colors.black') }}',
-                    brightBlack: '{{ config('laravel-shell.terminal.colors.brightBlack') }}',
-                    red: '{{ config('laravel-shell.terminal.colors.red') }}',
-                    brightRed: '{{ config('laravel-shell.terminal.colors.brightRed') }}',
-                    green: '{{ config('laravel-shell.terminal.colors.green') }}',
-                    brightGreen: '{{ config('laravel-shell.terminal.colors.brightGreen') }}',
-                    yellow: '{{ config('laravel-shell.terminal.colors.yellow') }}',
-                    brightYellow: '{{ config('laravel-shell.terminal.colors.brightYellow') }}',
-                    blue: '{{ config('laravel-shell.terminal.colors.blue') }}',
-                    brightBlue: '{{ config('laravel-shell.terminal.colors.brightBlue') }}',
-                    magenta: '{{ config('laravel-shell.terminal.colors.magenta') }}',
-                    brightMagenta: '{{ config('laravel-shell.terminal.colors.brightMagenta') }}',
-                    cyan: '{{ config('laravel-shell.terminal.colors.cyan') }}',
-                    brightCyan: '{{ config('laravel-shell.terminal.colors.brightCyan') }}',
-                    white: '{{ config('laravel-shell.terminal.colors.white') }}',
-                    brightWhite: '{{ config('laravel-shell.terminal.colors.brightWhite') }}',
-                },
-                cursorBlink: '{{ config('laravel-shell.terminal.cursorBlink') }}',
+                theme: @js(config('laravel-shell.terminal.colors', [])),
+                cursorBlink: @js((bool) config('laravel-shell.terminal.cursorBlink')),
                 cols: Math.floor(window.innerWidth / 9),
                 rows: Math.floor(window.innerHeight / 19),
             });
@@ -50,15 +32,27 @@
 
             @if (config('laravel-shell.terminal.startup'))
                 @foreach(config('laravel-shell.terminal.startup', []) as $line)
-                    terminal.writeln('{{ $line }}');
+                    terminal.writeln(@js(stripcslashes($line)));
                 @endforeach
             @endif
 
             @if(config('laravel-shell.terminal.showInteractiveWarning'))
-                terminal.writeln('\x1b[31;1mWarning:\x1b[0m Running interactive commands \x1b[31;1mwill hang your server\x1b[0m indefinitely until restarted.\r\n')
+                terminal.writeln('\x1b[31;1mWarning:\x1b[0m Interactive commands are not supported.\r\n')
             @endif
 
             terminal.onData(e => {
+                if (e === '\u0003' && commandRunning) { // Ctrl+C while a command is running
+                    terminal.writeln('^C');
+
+                    if (canCancel) {
+                        @this.cancelCommand();
+                    } else {
+                        terminal.writeln('\x1b[33mCommands cannot be stopped on this server.\x1b[0m');
+                    }
+
+                    return;
+                }
+
                 if (!terminalEnabled) return false;
                 switch (e) {
                     case '\u0003': // Ctrl+C
@@ -74,7 +68,7 @@
                         break;
                     case '\u007F': // Backspace (DEL)
                         // Do not delete the prompt
-                        if (terminal._core.buffer.x > directory.length + 1 + {{ strlen(config('laravel-shell.terminal.prompt', '$ ')) }}) {
+                        if (terminal._core.buffer.x > directory.length + 1 + promptText.length) {
                             terminal.write('\b \b');
                             command = command.substring(0, command.length - 1);
                         }
@@ -84,7 +78,7 @@
                         if (commandHistoryIndex < commandHistory.length - 1) {
                             commandHistoryIndex++;
                             command = commandHistory[commandHistoryIndex];
-                            terminal.write(`\r${directory} {{ config('laravel-shell.terminal.prompt', '$') }}` + command + '\x1b[0K');
+                            terminal.write(`\r${directory} ${promptText}` + command + '\x1b[0K');
                         }
                         break;
                     case '\u001B\u005B\u0042': // Down arrow
@@ -93,10 +87,10 @@
                             commandHistoryIndex--;
                             if (commandHistoryIndex === -1) {
                                 command = '';
-                                terminal.write(`\r${directory} {{ config('laravel-shell.terminal.prompt', '$') }}` + '\x1b[0K');
+                                terminal.write(`\r${directory} ${promptText}` + '\x1b[0K');
                             } else {
                                 command = commandHistory[commandHistoryIndex];
-                                terminal.write(`\r${directory} {{ config('laravel-shell.terminal.prompt', '$') }}` + command + '\x1b[0K');
+                                terminal.write(`\r${directory} ${promptText}` + command + '\x1b[0K');
                             }
                         }
                         break;
@@ -115,6 +109,10 @@
             });
 
             Livewire.on('laravel-shell:terminal-output', event => {
+                if (typeof event[0].directory === 'string') {
+                    directory = event[0].directory;
+                }
+
                 if (typeof event[0].output === 'string') {
                     terminal.writeln(event[0].output);
                 } else if (Array.isArray(event[0].output)) {
@@ -133,8 +131,9 @@
         });
 
         function prompt(terminal) {
-            terminal.write(`\r\n${directory} {{ config('laravel-shell.terminal.prompt', '$') }}`);
+            terminal.write(`\r\n${directory} ${promptText}`);
             terminalEnabled = true;
+            commandRunning = false;
             terminal.focus();
         }
 
@@ -145,7 +144,7 @@
                 terminal.writeln('');
 
                 if (interactiveCommands.includes(text)) {
-                    terminal.writeln(`\x1b[31;1mError:\x1b[0m Running interactive commands \x1b[31;1mwill hang your server\x1b[0m indefinitely until restarted.`);
+                    terminal.writeln(`\x1b[31;1mError:\x1b[0m Interactive commands are not supported.`);
                     prompt(terminal);
                     return false;
                 }
@@ -158,6 +157,7 @@
                 }
                 commandHistory.unshift(command); // Add command to beginning of history
 
+                commandRunning = true;
                 @this.runCommand(text);
             } else {
                 prompt(terminal);

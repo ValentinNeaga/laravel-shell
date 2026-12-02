@@ -2,6 +2,8 @@
 
 namespace Jakyeru\LaravelShell;
 
+use Illuminate\Contracts\Auth\Authenticatable;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use Livewire\Livewire;
 
@@ -10,7 +12,12 @@ class LaravelShellServiceProvider extends ServiceProvider
     /**
      * The current version of Laravel Shell.
      */
-    const string VERSION = '4.0.0';
+    const string VERSION = '4.1.0';
+
+    /**
+     * The name of the gate that controls access to Laravel Shell.
+     */
+    const string GATE = 'viewLaravelShell';
 
     /**
      * Register the application services.
@@ -28,6 +35,7 @@ class LaravelShellServiceProvider extends ServiceProvider
         $this->publishConfig();
 
         if (config('laravel-shell.enabled')) {
+            $this->registerGate();
             $this->registerRoutes();
             $this->registerViews();
             $this->registerLivewireComponents();
@@ -50,6 +58,18 @@ class LaravelShellServiceProvider extends ServiceProvider
         $this->publishes([
             __DIR__.'/config/laravel-shell.php' => config_path('laravel-shell.php'),
         ], 'config');
+    }
+
+    /**
+     * Register the default access gate.
+     */
+    protected function registerGate(): void
+    {
+        if (Gate::has(self::GATE)) {
+            return;
+        }
+
+        Gate::define(self::GATE, fn (?Authenticatable $user = null): bool => $this->app->environment('local'));
     }
 
     /**

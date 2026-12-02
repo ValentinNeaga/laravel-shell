@@ -24,11 +24,37 @@ You can install the package via composer:
 composer require jakyeru/laravel-shell
 ```
 After installing you can navigate to `/laravel-shell` to access the terminal.
+
+# Authorization
 > [!CAUTION]
-> It is recommended that you secure your terminal with a middleware by publishing the configuration.
+> Laravel-Shell executes arbitrary shell commands on your server. Only grant access to users you fully trust.
+
+Access is controlled by the `viewLaravelShell` gate. By default, **the terminal is only available in the `local` environment**.
+
+To allow access in other environments, define the gate in your `AppServiceProvider`:
+
+```php
+use App\Models\User;
+use Illuminate\Support\Facades\Gate;
+
+Gate::define('viewLaravelShell', function (User $user) {
+    return in_array($user->email, [
+        'admin@example.com',
+    ]);
+});
+```
+
+To add middleware or change the route prefix, publish the configuration:
 ```bash
 php artisan vendor:publish --provider="Jakyeru\LaravelShell\LaravelShellServiceProvider" --tag="config"
 ```
+
+To disable Laravel-Shell completely, set `LARAVEL_SHELL_ENABLED=false` in your `.env` file.
+
+# Shared Hosting
+Laravel-Shell needs either the `proc_open` or the `exec` PHP function. If your host only allows `exec`, commands still run, but they cannot be stopped with `Ctrl+C`.
+
+Commands are stopped after 60 seconds by default. You can change this with `LARAVEL_SHELL_TIMEOUT` in your `.env` file.
 
 # Version Compatibility
 > [!NOTE]
