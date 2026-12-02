@@ -1,27 +1,48 @@
 <p align="center">
-    <a href="https://github.com/JakyeRU/Laravel-Shell" target="_blank">
-        <img src="https://raw.githubusercontent.com/JakyeRU/Laravel-Shell/main/.github/Laravel-Shell-transparent.png" height=200>
+    <a href="https://github.com/ValentinNeaga/Laravel-Shell">
+        <picture>
+            <source media="(prefers-color-scheme: dark)" srcset=".github/logo-dark.png">
+            <img src=".github/logo-light.png" alt="Laravel-Shell" height="110">
+        </picture>
     </a>
 </p>
 
 <p align="center">
-    <img src="https://img.shields.io/github/v/release/jakyeru/laravel-shell?logo=github&color=blue&style=for-the-badge" alt="release">
-    <img src="https://img.shields.io/packagist/dt/jakyeru/laravel-shell?logo=packagist&style=for-the-badge" alt="downloads">
+    Laravel-Shell adds a terminal interface to your web application, allowing you to run shell commands directly from your browser.
 </p>
 
-# About Laravel Shell
+<p align="center">
+    <a href="https://github.com/ValentinNeaga/Laravel-Shell/releases"><img src="https://img.shields.io/github/v/release/ValentinNeaga/Laravel-Shell?style=flat-square&color=6aaef0&label=release" alt="release"></a>
+    <a href="https://packagist.org/packages/jakyeru/laravel-shell"><img src="https://img.shields.io/packagist/dt/jakyeru/laravel-shell?style=flat-square&color=a3d67b" alt="downloads"></a>
+    <img src="https://img.shields.io/badge/laravel-13-ef6f6c?style=flat-square" alt="Laravel 13">
+    <img src="https://img.shields.io/packagist/php-v/jakyeru/laravel-shell?style=flat-square&color=c98ff2" alt="PHP">
+    <img src="https://img.shields.io/badge/license-MPL--2.0-e8c77d?style=flat-square" alt="MPL-2.0">
+</p>
+
+<p align="center">
+    <a href="#installation">Installation</a> ·
+    <a href="#features">Features</a> ·
+    <a href="#terminal-modes">Terminal Modes</a> ·
+    <a href="#using-the-terminal">Shortcuts</a> ·
+    <a href="#screenshots">Screenshots</a>
+</p>
+
+<p align="center">
+    <img src=".github/screenshot-terminal.png" alt="Laravel-Shell running artisan commands in several tabs" width="100%">
+</p>
+
+## Installation
+You can install the package via composer:
+
+```bash
+composer require jakyeru/laravel-shell
+```
+After installing you can navigate to `/laravel-shell` to access the terminal.
+
 > [!IMPORTANT]
 > Laravel-Shell runs each command through PHP, not over SSH. What it can do depends on your server: when the server allows it, commands get a real terminal and can read your input; otherwise they run without input, and on restricted hosts their output appears when they finish. See [Terminal Modes](#terminal-modes). It was built to help administrators on shared servers without SSH access, but anyone can use it.
 
-Laravel-Shell is a package for Laravel applications that adds a terminal interface to your web application. This allows you to run shell commands directly from your browser. With "Laravel-Shell", you can access the terminal from anywhere, at any time, and execute commands on the fly.
-
-The package integrates seamlessly into Laravel, and the terminal interface is intuitive and user-friendly. You can run a wide range of commands, including those related to database management, file management, and more.
-
-<p align="center">
-    <img src=".github/screenshot-terminal.png" alt="Laravel-Shell running artisan commands in several tabs" width="900">
-</p>
-
-# Features
+## Features
 - **Interactive mode.** When the server supports it, commands run in a real terminal, so `tinker`, artisan prompts, `top` and long-running commands such as `php artisan reverb:start` work.
 - **Live output.** Output appears while the command runs, with full colors.
 - **Tabs.** Each tab keeps its own directory and runs its own commands.
@@ -33,15 +54,16 @@ The package integrates seamlessly into Laravel, and the terminal interface is in
 - **Zoom**, clickable links and fast GPU rendering.
 - **Stop commands** with `Ctrl+C`. Outside interactive mode, commands stop after a timeout and very large output is cut off.
 
-# Installation
-You can install the package via composer:
+## Screenshots
+<p align="center">
+    <img src=".github/screenshot-interactive.png" alt="An artisan prompt running in interactive mode" width="100%">
+</p>
+<p align="center">
+    <img src=".github/screenshot-completion.png" alt="Tab completion for artisan commands" width="100%">
+    <img src=".github/screenshot-find.png" alt="Finding text in the output and the right-click menu" width="100%">
+</p>
 
-```bash
-composer require jakyeru/laravel-shell
-```
-After installing you can navigate to `/laravel-shell` to access the terminal.
-
-# Authorization
+## Authorization
 > [!CAUTION]
 > Laravel-Shell executes arbitrary shell commands on your server. Only grant access to users you fully trust.
 
@@ -67,7 +89,7 @@ php artisan vendor:publish --provider="Jakyeru\LaravelShell\LaravelShellServiceP
 
 To disable Laravel-Shell completely, set `LARAVEL_SHELL_ENABLED=false` in your `.env` file.
 
-# Using the Terminal
+## Using the Terminal
 Output appears live while a command runs. `cd` carries over to the next command, and `Tab` completes file names and `artisan` commands.
 
 | Shortcut | Action |
@@ -86,7 +108,7 @@ The usual line editing keys work too, such as `Ctrl+A`, `Ctrl+E`, `Ctrl+U`, `Ctr
 
 Colors, font, cursor and more can be changed in the published configuration.
 
-# Terminal Modes
+## Terminal Modes
 When the page opens, Laravel-Shell checks what the server supports and picks one of three modes. The mode is shown in the top right corner; hover it to see why a better mode is not available. Outside interactive mode, the reason is also printed when the terminal starts. To hide it, set `showInteractiveWarning` to `false` in `config/laravel-shell.php`.
 
 | Mode | What works | What the server needs |
@@ -108,12 +130,12 @@ LARAVEL_SHELL_INTERACTIVE_TIMEOUT=3600
 
 When using `php artisan serve`, set `PHP_CLI_SERVER_WORKERS=4` so the server can handle more than one request at a time.
 
-# Shared Hosting
+## Shared Hosting
 Laravel-Shell needs either the `proc_open` or the `exec` PHP function. If your host only allows `exec`, commands still run, but they cannot be stopped with `Ctrl+C`.
 
 Outside interactive mode, commands are stopped after 60 seconds by default. You can change this with `LARAVEL_SHELL_TIMEOUT` in your `.env` file.
 
-# Version Compatibility
+## Version Compatibility
 > [!NOTE]
 > Laravel-Shell follows [Laravel's Support Policy](https://laravel.com/docs/master/releases).
 
@@ -125,27 +147,20 @@ Outside interactive mode, commands are stopped after 60 seconds by default. You 
 |       10        |        ^1.2.0         |  8.1 - 8.2  |       ❌        |       ❌      |
 |        9        |     1.0.0 - 1.1.1     |     8.0     |       ❌        |       ❌      |
 
-# Screenshots
-<p align="center">
-    <img src=".github/screenshot-interactive.png" alt="An artisan prompt running in interactive mode" width="900"><br><br>
-    <img src=".github/screenshot-completion.png" alt="Tab completion for artisan commands" width="900"><br><br>
-    <img src=".github/screenshot-find.png" alt="Finding text in the output and the right-click menu" width="900">
-</p>
+## Contributing
+Thank you for considering contributing to Laravel-Shell! You can read the contribution guide [here](https://github.com/ValentinNeaga/Laravel-Shell/blob/main/.github/CONTRIBUTING.md).
 
-# Contributing
-Thank you for considering contributing to Laravel-Shell! You can read the contribution guide [here](https://github.com/JakyeRU/Laravel-Shell/blob/main/.github/CONTRIBUTING.md).
+## Code of Conduct
+In order to ensure that the community is welcoming to everyone, please review and abide by the [Code of Conduct](https://github.com/ValentinNeaga/Laravel-Shell/blob/main/.github/CODE_OF_CONDUCT.md).
 
-# Code of Conduct
-In order to ensure that the community is welcoming to everyone, please review and abide by the [Code of Conduct](https://github.com/JakyeRU/Laravel-Shell/blob/main/.github/CODE_OF_CONDUCT.md).
+## Security Vulnerabilities
+If you need to report a security vulnerability please read our [Security Policy](https://github.com/ValentinNeaga/Laravel-Shell/blob/main/.github/SECURITY.md).
 
-# Security Vulnerabilities
-If you need to report a security vulnerability please read our [Security Policy](https://github.com/JakyeRU/Laravel-Shell/blob/main/.github/SECURITY.md).
-
-# License
-Laravel-Shell is open-sourced software licensed under the [Mozilla Public License 2.0](https://github.com/JakyeRU/Laravel-Shell/blob/main/LICENSE) (MPL-2.0).
+## License
+Laravel-Shell is open-sourced software licensed under the [Mozilla Public License 2.0](https://github.com/ValentinNeaga/Laravel-Shell/blob/main/LICENSE) (MPL-2.0).
 
 You can use Laravel-Shell in any project, open source or proprietary, without releasing your own code. If you modify Laravel-Shell's own files and distribute them, you must make those modified files available under the MPL-2.0.
 
 Versions up to and including v4.0.0 were released under the MIT license and remain available under those terms.
 
-If you encounter any other error(s), please open an issue on [GitHub](https://github.com/JakyeRU/Laravel-Shell/issues/new/choose).
+If you encounter any other error(s), please open an issue on [GitHub](https://github.com/ValentinNeaga/Laravel-Shell/issues/new/choose).
