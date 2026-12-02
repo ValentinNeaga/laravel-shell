@@ -51,6 +51,25 @@ php artisan vendor:publish --provider="Jakyeru\LaravelShell\LaravelShellServiceP
 
 To disable Laravel-Shell completely, set `LARAVEL_SHELL_ENABLED=false` in your `.env` file.
 
+# Using the Terminal
+Output appears live while a command runs. `cd` carries over to the next command, and `Tab` completes file names and `artisan` commands.
+
+| Shortcut | Action |
+|:--|:--|
+| `Alt+T` / `Alt+W` | New tab / close tab |
+| `Alt+1` … `Alt+9`, `Ctrl+Shift+←/→` | Switch tabs |
+| `Ctrl+Shift+C` / `Ctrl+Shift+V` | Copy / paste (`Ctrl+C` copies when text is selected) |
+| `Ctrl+Shift+F` | Find |
+| `Ctrl+=` / `Ctrl+-` / `Ctrl+0` | Zoom in / out / reset |
+| `Ctrl+R` | Search command history |
+| `Ctrl+L` | Clear the screen |
+| `Ctrl+C` | Stop the running command |
+| `Shift+PageUp/PageDown` | Scroll |
+
+The usual line editing keys work too, such as `Ctrl+A`, `Ctrl+E`, `Ctrl+U`, `Ctrl+K`, `Ctrl+W` and `Alt+←/→`. On macOS, use `⌘` for copy, paste, find and zoom.
+
+Colors, font, cursor and more can be changed in the published configuration.
+
 # Shared Hosting
 Laravel-Shell needs either the `proc_open` or the `exec` PHP function. If your host only allows `exec`, commands still run, but they cannot be stopped with `Ctrl+C`.
 
