@@ -2,6 +2,7 @@
     <div wire:ignore id="terminal"></div>
     <script>
         let terminalEnabled = false;
+        let commandRunning = false;
         let command = '';
         let directory = '{{ $currentDirectory }}';
 
@@ -59,6 +60,12 @@
             @endif
 
             terminal.onData(e => {
+                if (e === '\u0003' && commandRunning) { // Ctrl+C while a command is running
+                    terminal.writeln('^C');
+                    @this.cancelCommand();
+                    return;
+                }
+
                 if (!terminalEnabled) return false;
                 switch (e) {
                     case '\u0003': // Ctrl+C
@@ -139,6 +146,7 @@
         function prompt(terminal) {
             terminal.write(`\r\n${directory} {{ config('laravel-shell.terminal.prompt', '$') }}`);
             terminalEnabled = true;
+            commandRunning = false;
             terminal.focus();
         }
 
@@ -162,6 +170,7 @@
                 }
                 commandHistory.unshift(command); // Add command to beginning of history
 
+                commandRunning = true;
                 @this.runCommand(text);
             } else {
                 prompt(terminal);

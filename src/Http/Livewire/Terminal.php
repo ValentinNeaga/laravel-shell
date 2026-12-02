@@ -2,14 +2,17 @@
 
 namespace Jakyeru\LaravelShell\Http\Livewire;
 
-use Illuminate\Process\Exceptions\ProcessTimedOutException;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Str;
 use Jakyeru\LaravelShell\LaravelShellServiceProvider;
 use Jakyeru\LaravelShell\Rules\CommandRule;
+use Jakyeru\LaravelShell\Support\ProcessTree;
+use Livewire\Attributes\Async;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\Renderless;
 use Livewire\Component;
 use Symfony\Component\Process\Exception\RuntimeException;
 
@@ -83,29 +86,52 @@ class Terminal extends Component
         $truncated = false;
         $maxOutput = (int) config('laravel-shell.max_output', 1024) * 1024;
 
-        $process = Process::path($this->currentDirectory)->input('');
-
+        $timedOut = false;
         $timeout = (int) config('laravel-shell.timeout', 60);
-        $process = $timeout > 0 ? $process->timeout($timeout) : $process->forever();
+
+        $collect = function (string $type, string $buffer) use (&$output, &$truncated, $maxOutput) {
+            if ($truncated) {
+                return;
+            }
+
+            $output .= $buffer;
+
+            if ($maxOutput > 0 && strlen($output) > $maxOutput) {
+                $output = substr($output, 0, $maxOutput);
+                $truncated = true;
+            }
+        };
 
         try {
-            $process->run($this->shellCommand($command), function (string $type, string $buffer) use (&$output, &$truncated, $maxOutput) {
-                if ($truncated) {
-                    return;
+            $process = Process::path($this->currentDirectory)
+                ->input('')
+                ->forever()
+                ->start($this->shellCommand($command), $collect);
+
+            Cache::put($this->processCacheKey(), $process->id(), now()->addDay());
+
+            $startedAt = microtime(true);
+
+            while ($process->running()) {
+                $timedOut = $timeout > 0 && microtime(true) - $startedAt > $timeout;
+
+                if ($timedOut || $truncated) {
+                    ProcessTree::kill($process->id());
+                    $process->stop(1);
+                    break;
                 }
 
-                $output .= $buffer;
-
-                if ($maxOutput > 0 && strlen($output) > $maxOutput) {
-                    $output = substr($output, 0, $maxOutput);
-                    $truncated = true;
-                }
-            });
-        } catch (ProcessTimedOutException) {
-            $output = rtrim($output);
-            $output .= ($output === '' ? '' : "\n") . __('Command stopped after :seconds seconds.', ['seconds' => $timeout]);
+                usleep(50000);
+            }
         } catch (RuntimeException $e) {
             $output .= $e->getMessage();
+        } finally {
+            Cache::forget($this->processCacheKey());
+        }
+
+        if ($timedOut) {
+            $output = rtrim($output);
+            $output .= ($output === '' ? '' : "\n") . __('Command stopped after :seconds seconds.', ['seconds' => $timeout]);
         }
 
         if ($truncated) {
@@ -113,6 +139,26 @@ class Terminal extends Component
         }
 
         $this->dispatch('laravel-shell:terminal-output', ['output' => $this->splitLines($output)]);
+    }
+
+    /**
+     * Stop the running command.
+     */
+    #[Async]
+    #[Renderless]
+    public function cancelCommand(): void
+    {
+        if ($pid = Cache::pull($this->processCacheKey())) {
+            ProcessTree::kill($pid);
+        }
+    }
+
+    /**
+     * Get the cache key for the running command.
+     */
+    protected function processCacheKey(): string
+    {
+        return 'laravel-shell:process:' . sha1(session()->getId() . '|' . $this->getId());
     }
 
     /**
