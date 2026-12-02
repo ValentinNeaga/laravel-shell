@@ -69,6 +69,17 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Force Colors
+    |--------------------------------------------------------------------------
+    |
+    | Ask commands to print colored output, as they would in a real terminal.
+    |
+    */
+
+    'force_colors' => env('LARAVEL_SHELL_FORCE_COLORS', true),
+
+    /*
+    |--------------------------------------------------------------------------
     | Terminal Customization
     |--------------------------------------------------------------------------
     |
@@ -78,33 +89,47 @@ return [
 
     'terminal' => [
         'colors' => [
-            'foreground' => '#eff0eb',
-            'background' => '#282a36',
-            'cursorAccent' => '#282a36',
-            'selection' => '#97979b33',
-            'black' => '#282a36',
-            'brightBlack' => '#686868',
-            'red' => '#890301',
-            'brightRed' => '#ff5c57',
-            'green' => '#5af78e',
-            'brightGreen' => '#5af78e',
-            'yellow' => '#f3f99d',
-            'brightYellow' => '#f3f99d',
-            'blue' => '#57c7ff',
-            'brightBlue' => '#57c7ff',
-            'magenta' => '#ff6ac1',
-            'brightMagenta' => '#ff6ac1',
-            'cyan' => '#9aedfe',
-            'brightCyan' => '#9aedfe',
-            'white' => '#f1f1f0',
-            'brightWhite' => '#eff0eb',
+            'foreground' => '#cacaca',
+            'background' => '#171717',
+            'cursor' => '#bbbbbb',
+            'cursorAccent' => '#171717',
+            'selectionBackground' => '#88888866',
+            'black' => '#000000',
+            'red' => '#ff615a',
+            'green' => '#b1e969',
+            'yellow' => '#ebd99c',
+            'blue' => '#5da9f6',
+            'magenta' => '#e86aff',
+            'cyan' => '#82fff7',
+            'white' => '#dedacf',
+            'brightBlack' => '#313131',
+            'brightRed' => '#f58c80',
+            'brightGreen' => '#ddf88f',
+            'brightYellow' => '#eee5b2',
+            'brightBlue' => '#a5c7ff',
+            'brightMagenta' => '#ddaaff',
+            'brightCyan' => '#b7fff9',
+            'brightWhite' => '#ffffff',
         ],
+        'font' => [
+            'family' => '"Cascadia Code", "JetBrains Mono", "Fira Code", Menlo, Consolas, "Liberation Mono", monospace',
+            'size' => 14,
+            'weight' => 'normal',
+            'weightBold' => 'bold',
+            'lineHeight' => 1.2,
+        ],
+        'cursor' => [
+            'style' => 'block', // block, bar or underline
+            'blink' => true,
+        ],
+        'scrollback' => 10000,
+        'copyOnSelect' => false,
+        'webgl' => true,
         'startup' => [
             'Welcome to \x1b[34;1mLaravel Shell\x1b[0m \x1b[93;1mv' . \Jakyeru\LaravelShell\LaravelShellServiceProvider::VERSION . '\x1b[0m!',
             'Running Laravel \x1b[93;1mv' . Illuminate\Foundation\Application::VERSION . '\x1b[0m (PHP \x1b[93;1mv' . PHP_VERSION . '\x1b[0m)\r\n',
         ],
         'showInteractiveWarning' => true,
-        'cursorBlink' => true,
         'prompt' => '$ ',
     ],
 

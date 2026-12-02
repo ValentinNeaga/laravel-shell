@@ -13,23 +13,42 @@ class AssetController extends Controller
      *
      * @var array<string, array{string, string}>
      */
-    protected array $assets = [
+    protected static array $assets = [
         'xterm.css' => ['css/xterm.css', 'text/css'],
         'xterm.js' => ['js/xterm.js', 'application/javascript'],
-        'xterm.js.map' => ['js/xterm.js.map', 'application/json'],
+        'terminal.css' => ['css/terminal.css', 'text/css'],
+        'terminal.js' => ['js/terminal.js', 'application/javascript'],
     ];
+
+    /**
+     * Get the URL of an asset, versioned by its last change.
+     */
+    public static function url(string $asset): string
+    {
+        return route('laravel-shell.assets.serve', [
+            'asset' => $asset,
+            'v' => substr(md5((string) @filemtime(static::path($asset))), 0, 8),
+        ]);
+    }
 
     /**
      * Serve the asset.
      */
     public function serve(Request $request, string $asset): BinaryFileResponse
     {
-        abort_unless(isset($this->assets[$asset]), 404);
+        abort_unless(isset(static::$assets[$asset]), 404);
 
-        [$path, $contentType] = $this->assets[$asset];
-
-        return response()->file(__DIR__ . '/../../resources/' . $path, [
-            'Content-Type' => $contentType,
+        return response()->file(static::path($asset), [
+            'Content-Type' => static::$assets[$asset][1],
+            'Cache-Control' => 'public, max-age=31536000, immutable',
         ]);
+    }
+
+    /**
+     * Get the full path of an asset.
+     */
+    protected static function path(string $asset): string
+    {
+        return __DIR__ . '/../../resources/' . static::$assets[$asset][0];
     }
 }
