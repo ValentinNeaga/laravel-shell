@@ -145,7 +145,7 @@ return [
             'Welcome to \x1b[34;1mLaravel Shell\x1b[0m \x1b[93;1mv' . \Jakyeru\LaravelShell\LaravelShellServiceProvider::VERSION . '\x1b[0m!',
             'Running Laravel \x1b[93;1mv' . Illuminate\Foundation\Application::VERSION . '\x1b[0m (PHP \x1b[93;1mv' . PHP_VERSION . '\x1b[0m)\r\n',
         ],
-        'showInteractiveWarning' => true, // Show which mode the terminal runs in
+        'showInteractiveWarning' => true, // Print why commands can't take input when the terminal starts
         'prompt' => '$ ',
     ],
 

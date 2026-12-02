@@ -132,6 +132,7 @@
 
     // What the server supports: basic, live or interactive.
     const mode = { level: 'basic', reasons: [] };
+    let modeReady = Promise.resolve();
     app.append(tabBar, panes);
 
     // Dialogs and menus
@@ -904,6 +905,7 @@
             this.cancelled = false;
             this.interruptedAt = 0;
             this.endsWithNewline = true;
+            await modeReady;
             this.inTerminal = mode.level === 'interactive';
             this.size = this.term.cols + 'x' + this.term.rows;
             // A terminal sends its own line endings, and full-screen programs rely on them.
@@ -1218,17 +1220,16 @@
             : reasons.length ? 'live' : 'interactive';
         mode.reasons = reasons;
 
-        const text = messages['mode' + mode.level[0].toUpperCase() + mode.level.slice(1)];
         modeBadge.textContent = messages.modes[mode.level];
         modeBadge.className = 'ls-mode ls-mode-' + mode.level;
-        modeBadge.title = [text, ...reasons].join('\n');
+        modeBadge.title = reasons.join('\n');
     };
 
     const modeLine = () => {
         const color = { interactive: STYLE.green, live: STYLE.blue, basic: STYLE.yellow }[mode.level];
-        const text = messages['mode' + mode.level[0].toUpperCase() + mode.level.slice(1)];
-        let line = `${color}${STYLE.bold}●${STYLE.reset} ${STYLE.bold}${messages.modes[mode.level]}${STYLE.reset} ${text}\r\n`;
-        for (const reason of mode.reasons) {
+        const [first, ...rest] = mode.reasons;
+        let line = `${color}●${STYLE.reset} ${STYLE.bold}${messages.modes[mode.level]}${STYLE.reset}  ${STYLE.dim}${first ?? ''}${STYLE.reset}\r\n`;
+        for (const reason of rest) {
             line += `${STYLE.dim}  ${reason}${STYLE.reset}\r\n`;
         }
         return line;
@@ -1266,14 +1267,12 @@
             tab.term.write(line.replace(/\r?\n/g, '\r\n') + '\r\n');
         }
 
+        modeReady = detectMode();
+
         if (settings.showMode) {
             tab.term.write(`${STYLE.dim}${messages.modeChecking}${STYLE.reset}`);
-        }
-
-        await detectMode();
-
-        if (settings.showMode) {
-            tab.term.write('\r\x1b[2K' + modeLine() + '\r\n');
+            await modeReady;
+            tab.term.write('\r\x1b[2K' + (mode.level === 'interactive' ? '' : modeLine() + '\r\n'));
         }
 
         tab.showPrompt();

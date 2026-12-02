@@ -87,13 +87,13 @@ The usual line editing keys work too, such as `Ctrl+A`, `Ctrl+E`, `Ctrl+U`, `Ctr
 Colors, font, cursor and more can be changed in the published configuration.
 
 # Terminal Modes
-When the page opens, Laravel-Shell checks what the server supports and picks one of three modes. The mode is shown when the terminal starts and in the top right corner, with the reason when a better mode is not available.
+When the page opens, Laravel-Shell checks what the server supports and picks one of three modes. The mode is shown in the top right corner; hover it to see why a better mode is not available. Outside interactive mode, the reason is also printed when the terminal starts. To hide it, set `showInteractiveWarning` to `false` in `config/laravel-shell.php`.
 
 | Mode | What works | What the server needs |
 |:--|:--|:--|
 | **Interactive** | Commands run in a real terminal and can read your input: `tinker`, prompts, `top`, `vim`, `queue:work`, `reverb:start` | Everything in Live, plus util-linux `script` or Python 3, a PHP time limit that can be lifted, and two requests at a time |
-| **Live** | Output appears while commands run. Commands cannot read input | `proc_open`, and a server that sends output right away instead of buffering it |
-| **Basic** | Output appears when a command finishes | `proc_open` or `exec` |
+| **Live** | Output is shown while commands run. Commands cannot read input, so long-running commands are blocked | `proc_open`, and a server that sends output right away instead of buffering it |
+| **Basic** | Output is shown only once a command finishes. Commands cannot read input, so long-running commands are blocked | `proc_open` or `exec` |
 
 In interactive mode, `Ctrl+C` interrupts the command like in a normal terminal. If it keeps running, press `Ctrl+C` again to stop it for good. Commands also stop when you close their tab or the page.
 
