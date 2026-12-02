@@ -2,6 +2,7 @@
 
 use Illuminate\Support\Facades\Route;
 use Jakyeru\LaravelShell\Http\Controllers\AssetController;
+use Jakyeru\LaravelShell\Http\Middleware\AddSecurityHeaders;
 
 /*
 |--------------------------------------------------------------------------
@@ -12,5 +13,5 @@ use Jakyeru\LaravelShell\Http\Controllers\AssetController;
 */
 
 Route::group(config('laravel-shell.route'), function () {
-    Route::get('assets/{asset}', [AssetController::class, 'serve'])->name('laravel-shell.assets.serve');
+    Route::get('assets/{asset}', [AssetController::class, 'serve'])->middleware(AddSecurityHeaders::class)->name('laravel-shell.assets.serve');
 });
