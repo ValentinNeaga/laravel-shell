@@ -2,13 +2,16 @@
 
 namespace Jakyeru\LaravelShell\Http\Livewire;
 
+use Illuminate\Process\Exceptions\ProcessTimedOutException;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Str;
 use Jakyeru\LaravelShell\LaravelShellServiceProvider;
 use Jakyeru\LaravelShell\Rules\CommandRule;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
+use Symfony\Component\Process\Exception\RuntimeException;
 
 class Terminal extends Component
 {
@@ -61,8 +64,6 @@ class Terminal extends Component
             return;
         }
 
-        chdir($this->currentDirectory);
-
         if ($command === 'cd' || Str::startsWith($command, 'cd ')) {
             $target = trim(substr($command, 2));
             $this->changeDirectory($target === '' ? base_path() : $target);
@@ -78,13 +79,41 @@ class Terminal extends Component
             return;
         }
 
-        $output = [];
+        $output = '';
 
-        exec($this->shellCommand($command) . ' 2>&1', $output);
+        $process = Process::path($this->currentDirectory)->input('');
 
-        $output = array_map('rtrim', $output);
+        $timeout = (int) config('laravel-shell.timeout', 60);
+        $process = $timeout > 0 ? $process->timeout($timeout) : $process->forever();
 
-        $this->dispatch('laravel-shell:terminal-output', ['output' => array_values($output)]);
+        try {
+            $process->run($this->shellCommand($command), function (string $type, string $buffer) use (&$output) {
+                $output .= $buffer;
+            });
+        } catch (ProcessTimedOutException) {
+            $output = rtrim($output);
+            $output .= ($output === '' ? '' : "\n") . __('Command stopped after :seconds seconds.', ['seconds' => $timeout]);
+        } catch (RuntimeException $e) {
+            $output .= $e->getMessage();
+        }
+
+        $this->dispatch('laravel-shell:terminal-output', ['output' => $this->splitLines($output)]);
+    }
+
+    /**
+     * Split the command output into lines.
+     *
+     * @return array<string>
+     */
+    protected function splitLines(string $output): array
+    {
+        $output = rtrim($output);
+
+        if ($output === '') {
+            return [];
+        }
+
+        return array_map('rtrim', preg_split('/\r?\n/', $output));
     }
 
     /**
@@ -92,17 +121,21 @@ class Terminal extends Component
      */
     protected function changeDirectory(string $directory, bool $dispatch = true): void
     {
+        if (! $this->isAbsolutePath($directory) && isset($this->currentDirectory)) {
+            $directory = $this->currentDirectory . '/' . $directory;
+        }
+
         if (! is_dir($directory)) {
             $this->dispatch('laravel-shell:terminal-output', ['output' => [__('Directory does not exist.')]]);
             return;
         }
 
-        if (! @chdir($directory)) {
+        if (PHP_OS_FAMILY !== 'Windows' && ! is_executable($directory)) {
             $this->dispatch('laravel-shell:terminal-output', ['output' => [__('Permission denied.')]]);
             return;
         }
 
-        $this->currentDirectory = str_replace('\\', '/', getcwd());
+        $this->currentDirectory = str_replace('\\', '/', realpath($directory));
 
         if ($dispatch) {
             $this->dispatch('laravel-shell:directory-change', ['directory' => $this->currentDirectory]);
@@ -110,14 +143,26 @@ class Terminal extends Component
     }
 
     /**
+     * Determine if the given path is absolute.
+     */
+    protected function isAbsolutePath(string $path): bool
+    {
+        return str_starts_with($path, '/')
+            || str_starts_with($path, '\\')
+            || preg_match('#^[a-zA-Z]:[\\\\/]#', $path) === 1;
+    }
+
+    /**
      * Create the shell command for the current operating system.
-     **/
-    protected function shellCommand(string $command): string
+     *
+     * @return array<string>
+     */
+    protected function shellCommand(string $command): array
     {
         if (PHP_OS_FAMILY === 'Windows') {
-            return 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe -Command ' . escapeshellarg($command);
+            return ['C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe', '-Command', $command];
         }
 
-        return 'bash -c ' . escapeshellarg($command);
+        return ['bash', '-c', "exec 2>&1\n" . $command];
     }
 }

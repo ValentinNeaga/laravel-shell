@@ -55,7 +55,7 @@
             @endif
 
             @if(config('laravel-shell.terminal.showInteractiveWarning'))
-                terminal.writeln('\x1b[31;1mWarning:\x1b[0m Running interactive commands \x1b[31;1mwill hang your server\x1b[0m indefinitely until restarted.\r\n')
+                terminal.writeln('\x1b[31;1mWarning:\x1b[0m Interactive commands are not supported.\r\n')
             @endif
 
             terminal.onData(e => {
@@ -149,7 +149,7 @@
                 terminal.writeln('');
 
                 if (interactiveCommands.includes(text)) {
-                    terminal.writeln(`\x1b[31;1mError:\x1b[0m Running interactive commands \x1b[31;1mwill hang your server\x1b[0m indefinitely until restarted.`);
+                    terminal.writeln(`\x1b[31;1mError:\x1b[0m Interactive commands are not supported.`);
                     prompt(terminal);
                     return false;
                 }
