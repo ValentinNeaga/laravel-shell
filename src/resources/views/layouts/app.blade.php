@@ -12,7 +12,7 @@
     <link href="{{ \Jakyeru\LaravelShell\Http\Controllers\AssetController::url('terminal.css') }}" rel="stylesheet">
     @livewireStyles
 </head>
-<body style="background-color: {{ config('laravel-shell.terminal.colors.background', '#171717') }};">
+<body style="background-color: {{ config('laravel-shell.terminal.colors.background', '#16181d') }};">
     {{ $slot }}
     <!-- Scripts -->
     @livewireScripts

@@ -113,9 +113,9 @@
         return colors;
     })();
 
-    app.style.setProperty('--ls-bg', theme.background || '#171717');
-    app.style.setProperty('--ls-fg', theme.foreground || '#cacaca');
-    app.style.setProperty('--ls-accent', theme.blue || '#5da9f6');
+    app.style.setProperty('--ls-bg', theme.background || '#16181d');
+    app.style.setProperty('--ls-fg', theme.foreground || '#d4d7dd');
+    app.style.setProperty('--ls-accent', theme.blue || '#6aaef0');
     app.style.setProperty('--ls-font', settings.font.family);
 
     // Layout
