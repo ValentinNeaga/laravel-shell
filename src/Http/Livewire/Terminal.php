@@ -15,6 +15,7 @@ use Livewire\Attributes\Locked;
 use Livewire\Attributes\Renderless;
 use Livewire\Component;
 use Symfony\Component\Process\Exception\RuntimeException;
+use Symfony\Component\Process\ExecutableFinder;
 
 class Terminal extends Component
 {
@@ -79,6 +80,11 @@ class Terminal extends Component
 
         if ($validator->fails()) {
             $this->dispatch('laravel-shell:terminal-output', ['output' => [$validator->errors()->first()]]);
+            return;
+        }
+
+        if (! function_exists('proc_open')) {
+            $this->dispatch('laravel-shell:terminal-output', ['output' => [__('Laravel Shell needs the proc_open PHP function, which is disabled on this server.')]]);
             return;
         }
 
@@ -214,16 +220,32 @@ class Terminal extends Component
     }
 
     /**
-     * Create the shell command for the current operating system.
+     * Create the shell command.
      *
      * @return array<string>
      */
     protected function shellCommand(string $command): array
     {
+        $shell = config('laravel-shell.shell') ?: $this->defaultShell();
+
+        return match (strtolower(pathinfo($shell, PATHINFO_FILENAME))) {
+            'powershell', 'pwsh' => [$shell, '-Command', $command],
+            'cmd' => [$shell, '/c', $command],
+            default => [$shell, '-c', "exec 2>&1\n" . $command],
+        };
+    }
+
+    /**
+     * Get the default shell for the current operating system.
+     */
+    protected function defaultShell(): string
+    {
         if (PHP_OS_FAMILY === 'Windows') {
-            return ['C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe', '-Command', $command];
+            $powershell = 'C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\powershell.exe';
+
+            return is_file($powershell) ? $powershell : 'powershell.exe';
         }
 
-        return ['bash', '-c', "exec 2>&1\n" . $command];
+        return (new ExecutableFinder)->find('bash') ?? '/bin/sh';
     }
 }
