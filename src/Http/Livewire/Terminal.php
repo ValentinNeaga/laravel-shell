@@ -80,6 +80,8 @@ class Terminal extends Component
         }
 
         $output = '';
+        $truncated = false;
+        $maxOutput = (int) config('laravel-shell.max_output', 1024) * 1024;
 
         $process = Process::path($this->currentDirectory)->input('');
 
@@ -87,14 +89,27 @@ class Terminal extends Component
         $process = $timeout > 0 ? $process->timeout($timeout) : $process->forever();
 
         try {
-            $process->run($this->shellCommand($command), function (string $type, string $buffer) use (&$output) {
+            $process->run($this->shellCommand($command), function (string $type, string $buffer) use (&$output, &$truncated, $maxOutput) {
+                if ($truncated) {
+                    return;
+                }
+
                 $output .= $buffer;
+
+                if ($maxOutput > 0 && strlen($output) > $maxOutput) {
+                    $output = substr($output, 0, $maxOutput);
+                    $truncated = true;
+                }
             });
         } catch (ProcessTimedOutException) {
             $output = rtrim($output);
             $output .= ($output === '' ? '' : "\n") . __('Command stopped after :seconds seconds.', ['seconds' => $timeout]);
         } catch (RuntimeException $e) {
             $output .= $e->getMessage();
+        }
+
+        if ($truncated) {
+            $output = rtrim($output) . "\n" . __('Output truncated.');
         }
 
         $this->dispatch('laravel-shell:terminal-output', ['output' => $this->splitLines($output)]);
