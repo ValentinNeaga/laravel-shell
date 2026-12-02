@@ -171,6 +171,45 @@ body {
     background: var(--ls-hover) !important;
 }
 
+.ls-spacer {
+    flex: 1;
+}
+
+.ls-mode {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: none;
+    padding: 0 14px;
+    color: var(--ls-muted);
+    font-size: 12px;
+    cursor: help;
+}
+
+.ls-mode:empty {
+    display: none;
+}
+
+.ls-mode::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: currentColor;
+}
+
+.ls-mode-interactive::before {
+    background: var(--ls-green, #a3d67b);
+}
+
+.ls-mode-live::before {
+    background: var(--ls-accent);
+}
+
+.ls-mode-basic::before {
+    background: var(--ls-yellow, #e8c77d);
+}
+
 /* Terminal */
 
 .ls-panes {
@@ -198,6 +237,10 @@ body {
     height: 100%;
     padding: 8px 4px 4px 14px;
     box-sizing: border-box;
+}
+
+.ls-view .xterm-viewport {
+    background: none !important;
 }
 
 .ls-shake {

@@ -27,6 +27,22 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Interactive Mode
+    |--------------------------------------------------------------------------
+    |
+    | When the server allows it, commands run in a real terminal and can read
+    | your input, so tinker, prompts and long-running commands such as
+    | "php artisan reverb:start" work. Interactive commands have their own
+    | timeout in seconds, where 0 means they run until you stop them.
+    |
+    */
+
+    'interactive' => env('LARAVEL_SHELL_INTERACTIVE', true),
+
+    'interactive_timeout' => env('LARAVEL_SHELL_INTERACTIVE_TIMEOUT', 0),
+
+    /*
+    |--------------------------------------------------------------------------
     | Maximum Output
     |--------------------------------------------------------------------------
     |
@@ -129,7 +145,7 @@ return [
             'Welcome to \x1b[34;1mLaravel Shell\x1b[0m \x1b[93;1mv' . \Jakyeru\LaravelShell\LaravelShellServiceProvider::VERSION . '\x1b[0m!',
             'Running Laravel \x1b[93;1mv' . Illuminate\Foundation\Application::VERSION . '\x1b[0m (PHP \x1b[93;1mv' . PHP_VERSION . '\x1b[0m)\r\n',
         ],
-        'showInteractiveWarning' => true,
+        'showInteractiveWarning' => true, // Show which mode the terminal runs in
         'prompt' => '$ ',
     ],
 

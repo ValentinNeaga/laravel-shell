@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Jakyeru\LaravelShell\LaravelShellServiceProvider;
 use Jakyeru\LaravelShell\Rules\CommandRule;
+use Jakyeru\LaravelShell\Support\Capabilities;
 use Jakyeru\LaravelShell\Support\CommandRunner;
 use Livewire\Attributes\Async;
 use Livewire\Attributes\Layout;
@@ -43,8 +44,10 @@ class Terminal extends Component
     /**
      * Run a command, streaming its output to the given tab.
      *
-     * @param  array{directory?: string, previous?: string|null, cols?: int, rows?: int}  $context
-     * @return array{directory: string, exitCode: int|null, notices: array<string>, error?: string}
+     * The "mode" is the level the page measured: basic, live or interactive.
+     *
+     * @param  array{directory?: string, previous?: string|null, cols?: int, rows?: int, mode?: string}  $context
+     * @return array{directory: string, exitCode: int|null, notices: array<string>, error?: string, interactive?: bool}
      */
     #[Async]
     #[Renderless]
@@ -69,8 +72,11 @@ class Terminal extends Component
             $command = 'cd ' . escapeshellarg(base_path());
         }
 
+        $mode = $context['mode'] ?? 'basic';
+        $interactive = $mode === 'interactive' && Capabilities::interactive();
+
         $validator = validator(['command' => $command], [
-            'command' => ['required', new CommandRule],
+            'command' => ['required', new CommandRule($interactive)],
         ]);
 
         if ($validator->fails()) {
@@ -79,13 +85,72 @@ class Terminal extends Component
 
         $result = $runner->run($command, $directory, function (string $output) use ($tab) {
             $this->stream(content: base64_encode($output), name: 'laravel-shell.' . $tab);
-        }, $this->environment($context));
+        }, $this->environment($context), [
+            'interactive' => $interactive,
+            'heartbeat' => $mode !== 'basic',
+            'cols' => (int) ($context['cols'] ?? 80),
+            'rows' => (int) ($context['rows'] ?? 24),
+        ]);
 
         return [
             'directory' => $result['directory'] ?? $directory,
             'exitCode' => $result['exitCode'],
             'notices' => $result['notices'],
         ];
+    }
+
+    /**
+     * Send input to the command running in the given tab.
+     */
+    #[Async]
+    #[Renderless]
+    public function sendInput(string $tab, string $data): void
+    {
+        $this->ensureValidTab($tab);
+
+        abort_if(strlen($data) > 65536, 413);
+
+        $this->runner($tab)->write($data);
+    }
+
+    /**
+     * Resize the terminal of the command running in the given tab.
+     */
+    #[Async]
+    #[Renderless]
+    public function resizeTerminal(string $tab, int $cols, int $rows): void
+    {
+        $this->ensureValidTab($tab);
+
+        $this->runner($tab)->resize($cols, $rows);
+    }
+
+    /**
+     * Report what the server supports, streaming a few pieces of output
+     * spaced apart so the page can tell whether output arrives live.
+     *
+     * @return array{processes: bool, terminal: string|null, unlimited: bool, enabled: bool, interactive: bool}
+     */
+    #[Async]
+    #[Renderless]
+    public function probe(): array
+    {
+        for ($i = 0; $i < 3; $i++) {
+            $this->stream(content: '', name: 'laravel-shell-probe');
+            usleep(300000);
+        }
+
+        return Capabilities::toArray();
+    }
+
+    /**
+     * Answer right away, to check that requests can run at the same time.
+     */
+    #[Async]
+    #[Renderless]
+    public function ping(): bool
+    {
+        return true;
     }
 
     /**
@@ -312,7 +377,7 @@ class Terminal extends Component
             'directory' => $this->resolveDirectory(base_path()),
             'prompt' => $terminal['prompt'] ?? '$ ',
             'startup' => array_map('stripcslashes', $terminal['startup'] ?? []),
-            'interactiveWarning' => (bool) ($terminal['showInteractiveWarning'] ?? true),
+            'showMode' => (bool) ($terminal['showInteractiveWarning'] ?? true),
             'canCancel' => CommandRunner::canCancel(),
             'colors' => $colors,
             'font' => [
@@ -330,7 +395,22 @@ class Terminal extends Component
             'copyOnSelect' => (bool) ($terminal['copyOnSelect'] ?? false),
             'webgl' => (bool) ($terminal['webgl'] ?? true),
             'messages' => [
-                'interactiveWarning' => __('Interactive commands are not supported.'),
+                'modes' => [
+                    'interactive' => __('Interactive'),
+                    'live' => __('Live'),
+                    'basic' => __('Basic'),
+                ],
+                'modeChecking' => __('Checking what this server supports…'),
+                'modeInteractive' => __('Commands run in a real terminal and can read your input.'),
+                'modeLive' => __('Output appears as commands run, but commands cannot read input.'),
+                'modeBasic' => __('Output appears when a command finishes.'),
+                'reasonDisabled' => __('Interactive mode is turned off in the configuration.'),
+                'reasonTerminal' => __('Install util-linux "script" or Python 3 on the server to allow input.'),
+                'reasonTimeLimit' => __('PHP cannot lift its time limit, because set_time_limit is disabled.'),
+                'reasonConcurrent' => __('The server handles one request at a time. With "php artisan serve", set PHP_CLI_SERVER_WORKERS=4.'),
+                'reasonBuffered' => __('The server holds output back until a command finishes, for example because of response buffering.'),
+                'reasonProcesses' => __('The proc_open PHP function is disabled.'),
+                'forceStop' => __('Press Ctrl+C again to force the command to stop.'),
                 'cannotCancel' => __('Commands cannot be stopped on this server.'),
                 'requestFailed' => __('The command could not be sent to the server.'),
                 'pasteTitle' => __('Paste multiple lines?'),

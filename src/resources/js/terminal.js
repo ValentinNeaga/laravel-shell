@@ -116,6 +116,8 @@
     app.style.setProperty('--ls-bg', theme.background || '#16181d');
     app.style.setProperty('--ls-fg', theme.foreground || '#d4d7dd');
     app.style.setProperty('--ls-accent', theme.blue || '#6aaef0');
+    app.style.setProperty('--ls-green', theme.green || '#a3d67b');
+    app.style.setProperty('--ls-yellow', theme.yellow || '#e8c77d');
     app.style.setProperty('--ls-font', settings.font.family);
 
     // Layout
@@ -124,8 +126,12 @@
     const tabList = el('div', 'ls-tabs');
     const newTabButton = el('button', 'ls-new-tab', '+');
     newTabButton.title = messages.newTab + ' (Alt+T)';
+    const modeBadge = el('div', 'ls-mode');
     const panes = el('div', 'ls-panes');
-    tabBar.append(tabList, newTabButton);
+    tabBar.append(tabList, newTabButton, el('div', 'ls-spacer'), modeBadge);
+
+    // What the server supports: basic, live or interactive.
+    const mode = { level: 'basic', reasons: [] };
     app.append(tabBar, panes);
 
     // Dialogs and menus
@@ -199,7 +205,6 @@
 
     const tabs = [];
     let activeTab = null;
-    let firstTab = true;
 
     class Tab {
         constructor(directory) {
@@ -219,6 +224,11 @@
             this.lastKey = '';
             this.search = null;
             this.cancelled = false;
+            this.inTerminal = false;
+            this.input = '';
+            this.sending = false;
+            this.interruptedAt = 0;
+            this.size = '';
             this.endsWithNewline = true;
 
             this.pane = el('div', 'ls-pane');
@@ -451,13 +461,25 @@
             if (this.atPrompt) {
                 this.row = Math.floor(this.cursorOffset() / this.term.cols);
             }
+            this.sendSize();
+        }
+
+        sendSize() {
+            const size = this.term.cols + 'x' + this.term.rows;
+            if (!this.inTerminal || size === this.size) return;
+            this.size = size;
+            clearTimeout(this.sizeTimer);
+            this.sizeTimer = setTimeout(() => {
+                wire().resizeTerminal(this.id, this.term.cols, this.term.rows).catch(() => {});
+            }, 150);
         }
 
         // Output
 
         write(data) {
+            if (!data.length) return;
             this.term.write(data);
-            if (data.length) {
+            {
                 const last = typeof data === 'string' ? data[data.length - 1] : String.fromCharCode(data[data.length - 1]);
                 this.endsWithNewline = last === '\n';
             }
@@ -538,9 +560,9 @@
             this.term.write(out);
         }
 
-        showPrompt() {
+        showPrompt(marker = true) {
             if (!this.endsWithNewline) {
-                this.term.write(`${STYLE.dim}⏎${STYLE.reset}\r\n`);
+                this.term.write((marker ? `${STYLE.dim}⏎${STYLE.reset}` : '') + '\r\n');
                 this.endsWithNewline = true;
             }
             this.buffer = '';
@@ -593,6 +615,7 @@
 
         handleInput(data) {
             if (this.running) {
+                if (this.inTerminal) return this.sendKeys(data);
                 if (data === '\x03') this.cancel();
                 return;
             }
@@ -766,11 +789,14 @@
         }
 
         clear() {
-            this.term.clear();
-            if (this.atPrompt) {
-                this.row = 0;
-                this.redraw();
-            }
+            // Wait for pending writes, so they are not printed after the clear.
+            this.term.write('', () => {
+                this.term.clear();
+                if (this.atPrompt) {
+                    this.row = 0;
+                    this.redraw();
+                }
+            });
         }
 
         async complete() {
@@ -859,8 +885,10 @@
             }
 
             if (trimmed === 'clear' || trimmed === 'cls') {
-                this.term.clear();
-                return this.showPrompt();
+                return this.term.write('', () => {
+                    this.term.clear();
+                    this.showPrompt();
+                });
             }
 
             if (trimmed === 'exit') {
@@ -874,7 +902,12 @@
             this.running = true;
             this.command = command.split('\n')[0];
             this.cancelled = false;
+            this.interruptedAt = 0;
             this.endsWithNewline = true;
+            this.inTerminal = mode.level === 'interactive';
+            this.size = this.term.cols + 'x' + this.term.rows;
+            // A terminal sends its own line endings, and full-screen programs rely on them.
+            this.term.options.convertEol = !this.inTerminal;
             this.updateTitle();
 
             let result;
@@ -884,9 +917,18 @@
                     previous: this.previous,
                     cols: this.term.cols,
                     rows: this.term.rows,
+                    mode: mode.level,
                 });
             } catch {
                 result = null;
+            }
+
+            const inTerminal = this.inTerminal;
+
+            if (inTerminal) {
+                this.inTerminal = false;
+                this.input = '';
+                this.resetModes();
             }
 
             if (!result || typeof result !== 'object') {
@@ -909,11 +951,58 @@
             this.exitCode = result.exitCode ?? (this.cancelled ? 130 : 1);
             this.running = false;
             this.updateTitle();
-            this.showPrompt();
+            // Full-screen programs often leave the cursor mid-line, so skip the marker for them.
+            this.showPrompt(!inTerminal);
 
             if (this !== activeTab) {
                 this.tab.classList.add('activity');
             }
+        }
+
+        sendKeys(data) {
+            if (data === '\x03') {
+                const now = Date.now();
+                // A second Ctrl+C after the first had time to work stops the command for good.
+                if (this.interruptedAt && now - this.interruptedAt > 1500) {
+                    return this.cancel();
+                }
+                if (!this.interruptedAt) {
+                    this.interruptedAt = now;
+                    setTimeout(() => {
+                        if (this.running && this.interruptedAt === now && this.term.buffer.active.type !== 'alternate') {
+                            this.writeLine(messages.forceStop, STYLE.dim);
+                        }
+                    }, 2000);
+                }
+            }
+
+            this.input += data;
+            this.flushKeys();
+        }
+
+        async flushKeys() {
+            if (this.sending) return;
+            this.sending = true;
+            // One request at a time, so keys arrive in the order they were typed.
+            while (this.input && this.inTerminal) {
+                const chunk = this.input;
+                this.input = '';
+                try {
+                    await wire().sendInput(this.id, chunk);
+                } catch {
+                    break;
+                }
+            }
+            this.sending = false;
+        }
+
+        resetModes() {
+            this.term.options.convertEol = true;
+            let reset = '\x1b[0m\x1b[?25h\x1b[?1l\x1b[?2004l\x1b[?1000l\x1b[?1002l\x1b[?1003l\x1b[?1006l';
+            if (this.term.buffer.active.type === 'alternate') {
+                reset = '\x1b[?1049l' + reset;
+            }
+            this.term.write(reset);
         }
 
         cancel() {
@@ -956,23 +1045,16 @@
         tab.term.focus();
     };
 
-    const newTab = directory => {
+    const newTab = (directory, prompt = true) => {
         const tab = new Tab(directory || settings.directory);
         tabs.push(tab);
         renumber();
         activate(tab);
 
-        if (firstTab) {
-            firstTab = false;
-            for (const line of settings.startup) {
-                tab.term.write(line.replace(/\r?\n/g, '\r\n') + '\r\n');
-            }
-            if (settings.interactiveWarning) {
-                tab.writeLine(`${STYLE.red}${STYLE.bold}Warning:${STYLE.reset} ${messages.interactiveWarning}\r\n`);
-            }
+        if (prompt) {
+            tab.showPrompt();
         }
 
-        tab.showPrompt();
         return tab;
     };
 
@@ -1090,9 +1172,74 @@
     // Output streamed from the server
 
     const streamPrefix = 'laravel-shell.';
+    const probeTimes = [];
 
-    const start = () => {
+    const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+    const detectMode = async () => {
+        let probeDone = false;
+        let concurrent = false;
+        let capabilities = null;
+
+        try {
+            const probe = wire().probe().then(result => {
+                probeDone = true;
+                return result;
+            });
+            await sleep(150);
+            const ping = wire().ping().then(() => {
+                concurrent = !probeDone;
+            });
+            capabilities = await probe;
+            await ping;
+        } catch {
+            capabilities = null;
+        }
+
+        const streaming = probeTimes.length >= 2 && probeTimes[probeTimes.length - 1] - probeTimes[0] >= 300;
+        const reasons = [];
+
+        if (!capabilities) {
+            reasons.push(messages.requestFailed);
+        } else if (!capabilities.processes) {
+            reasons.push(messages.reasonProcesses);
+        } else if (!streaming) {
+            reasons.push(messages.reasonBuffered);
+        } else if (!capabilities.enabled) {
+            reasons.push(messages.reasonDisabled);
+        } else {
+            if (!capabilities.terminal) reasons.push(messages.reasonTerminal);
+            if (!capabilities.unlimited) reasons.push(messages.reasonTimeLimit);
+            if (!concurrent) reasons.push(messages.reasonConcurrent);
+        }
+
+        mode.level = !capabilities?.processes || !streaming
+            ? 'basic'
+            : reasons.length ? 'live' : 'interactive';
+        mode.reasons = reasons;
+
+        const text = messages['mode' + mode.level[0].toUpperCase() + mode.level.slice(1)];
+        modeBadge.textContent = messages.modes[mode.level];
+        modeBadge.className = 'ls-mode ls-mode-' + mode.level;
+        modeBadge.title = [text, ...reasons].join('\n');
+    };
+
+    const modeLine = () => {
+        const color = { interactive: STYLE.green, live: STYLE.blue, basic: STYLE.yellow }[mode.level];
+        const text = messages['mode' + mode.level[0].toUpperCase() + mode.level.slice(1)];
+        let line = `${color}${STYLE.bold}●${STYLE.reset} ${STYLE.bold}${messages.modes[mode.level]}${STYLE.reset} ${text}\r\n`;
+        for (const reason of mode.reasons) {
+            line += `${STYLE.dim}  ${reason}${STYLE.reset}\r\n`;
+        }
+        return line;
+    };
+
+    const start = async () => {
         window.Livewire.hook('stream', payload => {
+            if (payload?.name === 'laravel-shell-probe') {
+                probeTimes.push(performance.now());
+                return;
+            }
             if (typeof payload?.name !== 'string' || !payload.name.startsWith(streamPrefix)) return;
             const tab = tabs.find(item => item.id === payload.name.slice(streamPrefix.length));
             tab?.write(decode(payload.content));
@@ -1113,7 +1260,23 @@
             if (tabs.some(tab => tab.running)) event.preventDefault();
         });
 
-        newTab(settings.directory);
+        const tab = newTab(settings.directory, false);
+
+        for (const line of settings.startup) {
+            tab.term.write(line.replace(/\r?\n/g, '\r\n') + '\r\n');
+        }
+
+        if (settings.showMode) {
+            tab.term.write(`${STYLE.dim}${messages.modeChecking}${STYLE.reset}`);
+        }
+
+        await detectMode();
+
+        if (settings.showMode) {
+            tab.term.write('\r\x1b[2K' + modeLine() + '\r\n');
+        }
+
+        tab.showPrompt();
     };
 
     const ready = document.fonts ? document.fonts.ready : Promise.resolve();
