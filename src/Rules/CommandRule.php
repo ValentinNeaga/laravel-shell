@@ -29,6 +29,14 @@ class CommandRule implements Rule
     ];
 
     /**
+     * Create a new rule.
+     */
+    public function __construct(protected bool $interactive = false)
+    {
+        //
+    }
+
+    /**
      * Determine if the validation rule passes.
      */
     public function passes(mixed $attribute, mixed $value): bool
@@ -38,9 +46,13 @@ class CommandRule implements Rule
             return false;
         }
 
+        if ($this->interactive) {
+            return true;
+        }
+
         foreach ($this->interactiveCommands as $command) {
             if (str_contains($value, $command)) {
-                $this->error_message = __('This command is not allowed to be run.');
+                $this->error_message = __('This command needs interactive mode, which this server does not support.');
                 return false;
             }
         }

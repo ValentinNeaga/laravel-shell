@@ -12,7 +12,7 @@ class LaravelShellServiceProvider extends ServiceProvider
     /**
      * The current version of Laravel Shell.
      */
-    const string VERSION = '4.1.0';
+    const string VERSION = '4.2.0';
 
     /**
      * The name of the gate that controls access to Laravel Shell.

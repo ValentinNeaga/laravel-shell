@@ -27,6 +27,22 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Interactive Mode
+    |--------------------------------------------------------------------------
+    |
+    | When the server allows it, commands run in a real terminal and can read
+    | your input, so tinker, prompts and long-running commands such as
+    | "php artisan reverb:start" work. Interactive commands have their own
+    | timeout in seconds, where 0 means they run until you stop them.
+    |
+    */
+
+    'interactive' => env('LARAVEL_SHELL_INTERACTIVE', true),
+
+    'interactive_timeout' => env('LARAVEL_SHELL_INTERACTIVE_TIMEOUT', 0),
+
+    /*
+    |--------------------------------------------------------------------------
     | Maximum Output
     |--------------------------------------------------------------------------
     |
@@ -69,6 +85,17 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Force Colors
+    |--------------------------------------------------------------------------
+    |
+    | Ask commands to print colored output, as they would in a real terminal.
+    |
+    */
+
+    'force_colors' => env('LARAVEL_SHELL_FORCE_COLORS', true),
+
+    /*
+    |--------------------------------------------------------------------------
     | Terminal Customization
     |--------------------------------------------------------------------------
     |
@@ -78,33 +105,47 @@ return [
 
     'terminal' => [
         'colors' => [
-            'foreground' => '#eff0eb',
-            'background' => '#282a36',
-            'cursorAccent' => '#282a36',
-            'selection' => '#97979b33',
-            'black' => '#282a36',
-            'brightBlack' => '#686868',
-            'red' => '#890301',
-            'brightRed' => '#ff5c57',
-            'green' => '#5af78e',
-            'brightGreen' => '#5af78e',
-            'yellow' => '#f3f99d',
-            'brightYellow' => '#f3f99d',
-            'blue' => '#57c7ff',
-            'brightBlue' => '#57c7ff',
-            'magenta' => '#ff6ac1',
-            'brightMagenta' => '#ff6ac1',
-            'cyan' => '#9aedfe',
-            'brightCyan' => '#9aedfe',
-            'white' => '#f1f1f0',
-            'brightWhite' => '#eff0eb',
+            'foreground' => '#d4d7dd',
+            'background' => '#16181d',
+            'cursor' => '#e2e5ea',
+            'cursorAccent' => '#16181d',
+            'selectionBackground' => '#6aaef044',
+            'black' => '#1f2228',
+            'red' => '#ef6f6c',
+            'green' => '#a3d67b',
+            'yellow' => '#e8c77d',
+            'blue' => '#6aaef0',
+            'magenta' => '#c98ff2',
+            'cyan' => '#6fd6cf',
+            'white' => '#d8dbe0',
+            'brightBlack' => '#4a505a',
+            'brightRed' => '#ff9590',
+            'brightGreen' => '#c2ec9c',
+            'brightYellow' => '#f6dca2',
+            'brightBlue' => '#9ccbff',
+            'brightMagenta' => '#e0b5ff',
+            'brightCyan' => '#9ef0e8',
+            'brightWhite' => '#ffffff',
         ],
+        'font' => [
+            'family' => '"Cascadia Code", "JetBrains Mono", "Fira Code", Menlo, Consolas, "Liberation Mono", monospace',
+            'size' => 14,
+            'weight' => 'normal',
+            'weightBold' => 'bold',
+            'lineHeight' => 1.2,
+        ],
+        'cursor' => [
+            'style' => 'block', // block, bar or underline
+            'blink' => true,
+        ],
+        'scrollback' => 10000,
+        'copyOnSelect' => false,
+        'webgl' => true,
         'startup' => [
             'Welcome to \x1b[34;1mLaravel Shell\x1b[0m \x1b[93;1mv' . \Jakyeru\LaravelShell\LaravelShellServiceProvider::VERSION . '\x1b[0m!',
             'Running Laravel \x1b[93;1mv' . Illuminate\Foundation\Application::VERSION . '\x1b[0m (PHP \x1b[93;1mv' . PHP_VERSION . '\x1b[0m)\r\n',
         ],
-        'showInteractiveWarning' => true,
-        'cursorBlink' => true,
+        'showInteractiveWarning' => true, // Print why commands can't take input when the terminal starts
         'prompt' => '$ ',
     ],
 

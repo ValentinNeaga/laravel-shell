@@ -3,17 +3,20 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
 
     <title>Laravel Shell</title>
 
     <!-- Styles -->
-    <link href="{{ route('laravel-shell.assets.serve', 'xterm.css') }}" rel="stylesheet">
+    <link href="{{ \Jakyeru\LaravelShell\Http\Controllers\AssetController::url('xterm.css') }}" rel="stylesheet">
+    <link href="{{ \Jakyeru\LaravelShell\Http\Controllers\AssetController::url('terminal.css') }}" rel="stylesheet">
     @livewireStyles
 </head>
-<body style="background-color: {{ config('laravel-shell.terminal.colors.background') }};">
+<body style="background-color: {{ config('laravel-shell.terminal.colors.background', '#16181d') }};">
     {{ $slot }}
     <!-- Scripts -->
     @livewireScripts
-    <script src="{{ route('laravel-shell.assets.serve', 'xterm.js') }}"></script>
+    <script src="{{ \Jakyeru\LaravelShell\Http\Controllers\AssetController::url('xterm.js') }}"></script>
+    <script src="{{ \Jakyeru\LaravelShell\Http\Controllers\AssetController::url('terminal.js') }}"></script>
 </body>
 </html>
