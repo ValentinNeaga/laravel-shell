@@ -11,11 +11,27 @@
 
 # About Laravel Shell
 > [!IMPORTANT]
-> Laravel-Shell is not a full-fledged terminal interface and its functionality is limited to running shell commands via the PHP exec function. As a result, it may not be suitable for running interactive shell processes. However, this package was designed specifically to aid administrators on shared servers that do not have SSH access, but it can be utilized by anyone. Keep this in mind when deciding if this package meets your needs.
+> Laravel-Shell runs each command through PHP, not over SSH. What it can do depends on your server: when the server allows it, commands get a real terminal and can read your input; otherwise they run without input, and on restricted hosts their output appears when they finish. See [Terminal Modes](#terminal-modes). It was built to help administrators on shared servers without SSH access, but anyone can use it.
 
 Laravel-Shell is a package for Laravel applications that adds a terminal interface to your web application. This allows you to run shell commands directly from your browser. With "Laravel-Shell", you can access the terminal from anywhere, at any time, and execute commands on the fly.
 
 The package integrates seamlessly into Laravel, and the terminal interface is intuitive and user-friendly. You can run a wide range of commands, including those related to database management, file management, and more.
+
+<p align="center">
+    <img src=".github/screenshot-terminal.png" alt="Laravel-Shell running artisan commands in several tabs" width="900">
+</p>
+
+# Features
+- **Interactive mode.** When the server supports it, commands run in a real terminal, so `tinker`, artisan prompts, `top` and long-running commands such as `php artisan reverb:start` work.
+- **Live output.** Output appears while the command runs, with full colors.
+- **Tabs.** Each tab keeps its own directory and runs its own commands.
+- **A real prompt.** Move through the line, jump by word, search your history with `Ctrl+R`, and keep your history between visits.
+- **Tab completion** for files, directories and `artisan` commands.
+- **`cd` that works like a shell.** `cd src && ls` and `cd -` work, and the directory carries over to the next command.
+- **Find** in the output, with case, whole word and regular expression options.
+- **Copy and paste** with the keyboard or the right-click menu, with a warning before pasting several lines.
+- **Zoom**, clickable links and fast GPU rendering.
+- **Stop commands** with `Ctrl+C`. Commands also stop after a timeout, and very large output is cut off.
 
 # Installation
 You can install the package via composer:
@@ -70,10 +86,32 @@ The usual line editing keys work too, such as `Ctrl+A`, `Ctrl+E`, `Ctrl+U`, `Ctr
 
 Colors, font, cursor and more can be changed in the published configuration.
 
+# Terminal Modes
+When the page opens, Laravel-Shell checks what the server supports and picks one of three modes. The mode is shown when the terminal starts and in the top right corner, with the reason when a better mode is not available.
+
+| Mode | What works | What the server needs |
+|:--|:--|:--|
+| **Interactive** | Commands run in a real terminal and can read your input: `tinker`, prompts, `top`, `vim`, `queue:work`, `reverb:start` | Everything in Live, plus util-linux `script` or Python 3, a PHP time limit that can be lifted, and two requests at a time |
+| **Live** | Output appears while commands run. Commands cannot read input | `proc_open`, and a server that sends output right away instead of buffering it |
+| **Basic** | Output appears when a command finishes | `proc_open` or `exec` |
+
+In interactive mode, `Ctrl+C` interrupts the command like in a normal terminal. If it keeps running, press `Ctrl+C` again to stop it for good. Commands also stop when you close their tab or the page.
+
+Interactive commands have no time limit by default. Your web server may still end long requests, for example through Nginx's `fastcgi_read_timeout` or PHP-FPM's `request_terminate_timeout`. Each running command also keeps one PHP worker busy.
+
+You can turn interactive mode off or give it a time limit in your `.env` file:
+
+```dotenv
+LARAVEL_SHELL_INTERACTIVE=false
+LARAVEL_SHELL_INTERACTIVE_TIMEOUT=3600
+```
+
+When using `php artisan serve`, set `PHP_CLI_SERVER_WORKERS=4` so the server can handle more than one request at a time.
+
 # Shared Hosting
 Laravel-Shell needs either the `proc_open` or the `exec` PHP function. If your host only allows `exec`, commands still run, but they cannot be stopped with `Ctrl+C`.
 
-Commands are stopped after 60 seconds by default. You can change this with `LARAVEL_SHELL_TIMEOUT` in your `.env` file.
+Outside interactive mode, commands are stopped after 60 seconds by default. You can change this with `LARAVEL_SHELL_TIMEOUT` in your `.env` file.
 
 # Version Compatibility
 > [!NOTE]
@@ -89,10 +127,10 @@ Commands are stopped after 60 seconds by default. You can change this with `LARA
 
 # Screenshots
 <p align="center">
-    <img src="https://raw.githubusercontent.com/JakyeRU/Laravel-Shell/main/.github/Screenshot_2023-02-05_192731.png" height=200><br>
-    <img src="https://raw.githubusercontent.com/JakyeRU/Laravel-Shell/main/.github/Screenshot_2023-02-05_193258.png" height=200>
+    <img src=".github/screenshot-interactive.png" alt="An artisan prompt running in interactive mode" width="900"><br><br>
+    <img src=".github/screenshot-completion.png" alt="Tab completion for artisan commands" width="900"><br><br>
+    <img src=".github/screenshot-find.png" alt="Finding text in the output and the right-click menu" width="900">
 </p>
-
 
 # Contributing
 Thank you for considering contributing to Laravel-Shell! You can read the contribution guide [here](https://github.com/JakyeRU/Laravel-Shell/blob/main/.github/CONTRIBUTING.md).
