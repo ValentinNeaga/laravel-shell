@@ -115,6 +115,10 @@
             });
 
             Livewire.on('laravel-shell:terminal-output', event => {
+                if (typeof event[0].directory === 'string') {
+                    directory = event[0].directory;
+                }
+
                 if (typeof event[0].output === 'string') {
                     terminal.writeln(event[0].output);
                 } else if (Array.isArray(event[0].output)) {

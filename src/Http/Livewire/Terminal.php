@@ -2,9 +2,12 @@
 
 namespace Jakyeru\LaravelShell\Http\Livewire;
 
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
+use Jakyeru\LaravelShell\LaravelShellServiceProvider;
 use Jakyeru\LaravelShell\Rules\CommandRule;
 use Livewire\Attributes\Layout;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 class Terminal extends Component
@@ -14,7 +17,16 @@ class Terminal extends Component
      *
      * @var string
      */
+    #[Locked]
     public string $currentDirectory;
+
+    /**
+     * Authorize every request.
+     */
+    public function boot(): void
+    {
+        abort_unless(Gate::allows(LaravelShellServiceProvider::GATE), 403);
+    }
 
     /**
      * Mount the component.
@@ -39,6 +51,15 @@ class Terminal extends Component
     public function runCommand(string $command): void
     {
         $command = trim($command);
+
+        if (! is_dir($this->currentDirectory)) {
+            $this->changeDirectory(base_path(), false);
+            $this->dispatch('laravel-shell:terminal-output', [
+                'output' => [__('The current directory no longer exists. Returned to the application root.')],
+                'directory' => $this->currentDirectory,
+            ]);
+            return;
+        }
 
         chdir($this->currentDirectory);
 
@@ -69,14 +90,17 @@ class Terminal extends Component
     /**
      * Change the current directory.
      */
-    public function changeDirectory(string $directory, bool $dispatch = true): void
+    protected function changeDirectory(string $directory, bool $dispatch = true): void
     {
         if (! is_dir($directory)) {
             $this->dispatch('laravel-shell:terminal-output', ['output' => [__('Directory does not exist.')]]);
             return;
         }
 
-        chdir($directory);
+        if (! @chdir($directory)) {
+            $this->dispatch('laravel-shell:terminal-output', ['output' => [__('Permission denied.')]]);
+            return;
+        }
 
         $this->currentDirectory = str_replace('\\', '/', getcwd());
 

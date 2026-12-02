@@ -21,6 +21,9 @@ return [
     | Here you may configure the route that will be used to access Laravel
     | Shell.
     |
+    | Access is controlled by the "viewLaravelShell" gate, which only allows
+    | the "local" environment by default.
+    |
     */
 
     'route' => [
