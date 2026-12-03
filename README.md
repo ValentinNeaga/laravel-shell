@@ -28,7 +28,10 @@
 </p>
 
 <p align="center">
-    <img src=".github/screenshot-terminal.png" alt="Laravel-Shell running artisan commands in several tabs" width="100%">
+    <picture>
+        <source srcset=".github/demo.webp" type="image/webp">
+        <img src=".github/screenshot-terminal.png" alt="Laravel-Shell running artisan about, answering the make:model prompts and completing migrate:status with Tab" width="100%">
+    </picture>
 </p>
 
 ## Installation
@@ -55,6 +58,9 @@ After installing you can navigate to `/laravel-shell` to access the terminal.
 - **Stop commands** with `Ctrl+C`. Outside interactive mode, commands stop after a timeout and very large output is cut off.
 
 ## Screenshots
+<p align="center">
+    <img src=".github/screenshot-terminal.png" alt="Laravel-Shell running artisan commands in several tabs" width="100%">
+</p>
 <p align="center">
     <img src=".github/screenshot-interactive.png" alt="An artisan prompt running in interactive mode" width="100%">
 </p>
